@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TimeCalc</title>
+    
+    <!-- Configurações para funcionar como App Nativo na Tela Inicial (iOS e Android) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TimeCalc">
+    <meta name="application-name" content="TimeCalc">
+    <meta name="theme-color" content="#000000">
+    
+    <!-- Ícone da Tela Inicial (descomente após criar o arquivo do ícone) -->
+    <!-- <link rel="apple-touch-icon" href="icon.png"> -->
+    <!-- <link rel="icon" type="image/png" href="icon.png"> -->
+
+    <!-- Carregando Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carregando fonte Inter para similaridade com SF Pro do iOS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            bg: '#000000',
+                            darkGray: '#333333',
+                            darkGrayActive: '#737373',
+                            lightGray: '#A5A5A5',
+                            lightGrayActive: '#D9D9D9',
+                            orange: '#FF9F0A',
+                            orangeActive: '#FBC78D',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            background-color: #000000;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: manipulation;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .ios-btn {
+            transition: background-color 0.25s ease-out, color 0.25s ease-out, transform 0.05s ease;
+        }
+
+        .ios-btn:active {
+            transition: none;
+            transform: scale(0.97);
+        }
+
+        .btn-num:active {
+            background-color: #737373 !important;
+        }
+
+        .btn-func:active {
+            background-color: #D9D9D9 !important;
+        }
+
+        .btn-op:active {
+            background-color: #FBC78D !important;
+            color: #FF9F0A !important;
+        }
+
+        .btn-op.selected {
+            background-color: #FFFFFF !important;
+            color: #FF9F0A !important;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center p-0 sm:p-4 bg-black sm:bg-zinc-900">
+
+    <!-- Container principal -->
+    <main class="w-full h-[100dvh] sm:h-[820px] sm:max-w-[390px] bg-black sm:rounded-[50px] sm:border-[8px] sm:border-zinc-800 sm:shadow-2xl flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
+        
+        <!-- Barra superior decorativa (apenas para visualização em desktop) -->
+        <div class="hidden sm:flex justify-between items-center px-4 pt-1 pb-2 text-white text-xs font-semibold">
+            <span id="clock-status">12:00</span>
+            <div class="w-24 h-6 bg-zinc-950 rounded-full border border-zinc-900 flex items-center justify-end px-2">
+                <div class="w-2.5 h-2.5 rounded-full bg-indigo-950/80"></div>
+            </div>
+            <div class="flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3C7.5 3 3.4 4.8.4 7.7L12 21.5 23.6 7.7C20.6 4.8 16.5 3 12 3z"/></svg>
+                <div class="w-5 h-2.5 border border-white/60 rounded-[3px] p-[1px] flex items-center">
+                    <div class="w-full h-full bg-white rounded-[1px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Área do Visor (Display) -->
+        <section class="flex-1 flex flex-col justify-end items-end px-2 pb-4 sm:pb-6 overflow-hidden">
+            
+            <!-- Indicador de modo + Histórico da operação atual -->
+            <div class="w-full flex justify-between items-center mb-1">
+                <span id="mode-badge" class="text-[11px] uppercase tracking-wider font-medium text-zinc-500 bg-zinc-900/90 px-2.5 py-0.5 rounded-full border border-zinc-800/80">
+                    Tempo (HH:MM)
+                </span>
+                <span id="history-display" class="text-zinc-400 text-lg sm:text-xl font-light tracking-tight truncate max-w-[65%] text-right h-7">
+                </span>
+            </div>
+
+            <!-- Visor Principal -->
+            <div id="display-container" class="w-full flex justify-end items-baseline overflow-x-auto no-scrollbar cursor-pointer" title="Deslize para apagar o último dígito">
+                <div id="main-display" class="text-white font-extralight tracking-tight leading-none transition-all duration-100 select-none text-[72px] sm:text-[76px]">
+                    0:00
+                </div>
+            </div>
+
+            <!-- Sub-display informativo -->
+            <div class="w-full flex justify-between items-center mt-2 h-5">
+                <span class="text-[11px] text-zinc-600">Deslize no visor p/ apagar</span>
+                <span id="sub-display" class="text-xs font-normal text-ios-orange/90">
+                    0 min
+                </span>
+            </div>
+        </section>
+
+        <!-- Teclado Numérico e Operações -->
+        <section class="grid grid-cols-4 gap-3 sm:gap-3.5 pb-2 sm:pb-4">
+            
+            <!-- Linha 1 -->
+            <button id="btn-clear" onclick="handleClear()" class="ios-btn btn-func aspect-square rounded-full bg-ios-lightGray text-black text-2xl sm:text-[28px] font-medium flex items-center justify-center">
+                AC
+            </button>
+            <button onclick="handleToggleSign()" class="ios-btn btn-func aspect-square rounded-full bg-ios-lightGray text-black text-2xl sm:text-[26px] font-medium flex items-center justify-center">
+                +/−
+            </button>
+            <button onclick="handlePercent()" class="ios-btn btn-func aspect-square rounded-full bg-ios-lightGray text-black text-2xl sm:text-[26px] font-medium flex items-center justify-center">
+                %
+            </button>
+            <button id="op-divide" onclick="handleOperator('÷')" class="ios-btn btn-op aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center pb-1">
+                ÷
+            </button>
+
+            <!-- Linha 2 -->
+            <button onclick="handleDigit('7')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                7
+            </button>
+            <button onclick="handleDigit('8')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                8
+            </button>
+            <button onclick="handleDigit('9')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                9
+            </button>
+            <button id="op-multiply" onclick="handleOperator('×')" class="ios-btn btn-op aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center pb-1">
+                ×
+            </button>
+
+            <!-- Linha 3 -->
+            <button onclick="handleDigit('4')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                4
+            </button>
+            <button onclick="handleDigit('5')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                5
+            </button>
+            <button onclick="handleDigit('6')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                6
+            </button>
+            <button id="op-subtract" onclick="handleOperator('-')" class="ios-btn btn-op aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center pb-1">
+                −
+            </button>
+
+            <!-- Linha 4 -->
+            <button onclick="handleDigit('1')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                1
+            </button>
+            <button onclick="handleDigit('2')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                2
+            </button>
+            <button onclick="handleDigit('3')" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center">
+                3
+            </button>
+            <button id="op-add" onclick="handleOperator('+')" class="ios-btn btn-op aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center pb-1">
+                +
+            </button>
+
+            <!-- Linha 5 -->
+            <button onclick="handleDigit('0')" class="ios-btn btn-num col-span-2 rounded-full bg-ios-darkGray text-white text-3xl sm:text-[34px] font-normal flex items-center justify-start pl-7 sm:pl-8">
+                0
+            </button>
+            <button onclick="handleDoubleZero()" class="ios-btn btn-num aspect-square rounded-full bg-ios-darkGray text-white text-2xl sm:text-[28px] font-normal flex items-center justify-center" title="Adicionar :00">
+                00
+            </button>
+            <button onclick="handleEquals()" class="ios-btn btn-op aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[34px] font-normal flex items-center justify-center pb-1">
+                =
+            </button>
+        </section>
+
+        <!-- Barra Home Indicator decorativa para desktop -->
+        <div class="hidden sm:block w-32 h-1 bg-white/80 rounded-full mx-auto mt-1"></div>
+    </main>
+
+    <script>
+        const state = {
+            rawDigits: '',
+            isNegative: false,
+            currentMinutes: 0,
+            previousMinutes: null,
+            operator: null,
+            waitingForNewInput: false,
+            isScalarInput: false,
+            lastOperator: null,
+            lastOperand: null
+        };
+
+        const mainDisplay = document.getElementById('main-display');
+        const subDisplay = document.getElementById('sub-display');
+        const historyDisplay = document.getElementById('history-display');
+        const modeBadge = document.getElementById('mode-badge');
+        const btnClear = document.getElementById('btn-clear');
+        const opButtons = {
+            '+': document.getElementById('op-add'),
+            '-': document.getElementById('op-subtract'),
+            '×': document.getElementById('op-multiply'),
+            '÷': document.getElementById('op-divide')
+        };
+
+        function digitsToMinutes(digitsStr, negative = false) {
+            if (!digitsStr || digitsStr === '0') return 0;
+            const padded = digitsStr.padStart(3, '0');
+            const minsPart = parseInt(padded.slice(-2), 10);
+            const hoursPart = parseInt(padded.slice(0, -2), 10);
+            const total = (hoursPart * 60) + minsPart;
+            return negative ? -total : total;
+        }
+
+        function formatRawDigits(digitsStr, negative = false) {
+            const sign = negative ? '-' : '';
+            if (!digitsStr || digitsStr === '') return `${sign}0:00`;
+            const padded = digitsStr.padStart(3, '0');
+            const mins = padded.slice(-2);
+            const hours = parseInt(padded.slice(0, -2), 10).toString();
+            return `${sign}${hours}:${mins}`;
+        }
+
+        function formatMinutesToTime(totalMinutes) {
+            if (isNaN(totalMinutes) || !isFinite(totalMinutes)) return 'Erro';
+            const rounded = Math.round(totalMinutes);
+            const isNeg = rounded < 0;
+            const absMins = Math.abs(rounded);
+            const hours = Math.floor(absMins / 60);
+            const mins = absMins % 60;
+            const sign = isNeg ? '-' : '';
+            const minsStr = mins.toString().padStart(2, '0');
+            return `${sign}${hours}:${minsStr}`;
+        }
+
+        function formatSubDisplay(totalMinutes, isScalar = false) {
+            if (isNaN(totalMinutes) || !isFinite(totalMinutes)) return '';
+            if (isScalar) return `Fator multiplicador: ${totalMinutes}x`;
+            const rounded = Math.round(totalMinutes);
+            const decimalHours = (rounded / 60).toFixed(2).replace('.', ',');
+            return `${rounded} min  •  ${decimalHours} h`;
+        }
+
+        function adjustDisplayFontSize(text) {
+            const len = text.length;
+            mainDisplay.classList.remove('text-[72px]', 'sm:text-[76px]', 'text-[60px]', 'sm:text-[64px]', 'text-[48px]', 'sm:text-[52px]', 'text-[38px]', 'sm:text-[42px]');
+            if (len <= 5) mainDisplay.classList.add('text-[72px]', 'sm:text-[76px]');
+            else if (len <= 7) mainDisplay.classList.add('text-[60px]', 'sm:text-[64px]');
+            else if (len <= 9) mainDisplay.classList.add('text-[48px]', 'sm:text-[52px]');
+            else mainDisplay.classList.add('text-[38px]', 'sm:text-[42px]');
+        }
+
+        function updateUI() {
+            let displayText = '';
+
+            if (state.isScalarInput) {
+                const numVal = state.rawDigits ? parseInt(state.rawDigits, 10) : 0;
+                const sign = state.isNegative ? '-' : '';
+                displayText = `${sign}${numVal}`;
+                subDisplay.textContent = `Fator numérico (× / ÷)`;
+                modeBadge.textContent = 'Fator Numérico';
+                modeBadge.classList.add('text-ios-orange', 'border-ios-orange/40');
+            } else {
+                modeBadge.textContent = 'Tempo (HH:MM)';
+                modeBadge.classList.remove('text-ios-orange', 'border-ios-orange/40');
+
+                if (!state.waitingForNewInput && state.rawDigits !== '') {
+                    displayText = formatRawDigits(state.rawDigits, state.isNegative);
+                    const previewMins = digitsToMinutes(state.rawDigits, state.isNegative);
+                    subDisplay.textContent = formatSubDisplay(previewMins);
+                } else {
+                    displayText = formatMinutesToTime(state.currentMinutes);
+                    subDisplay.textContent = formatSubDisplay(state.currentMinutes);
+                }
+            }
+
+            mainDisplay.textContent = displayText;
+            adjustDisplayFontSize(displayText);
+
+            btnClear.textContent = (state.rawDigits !== '' || state.currentMinutes !== 0 || state.previousMinutes !== null) ? 'C' : 'AC';
+
+            Object.keys(opButtons).forEach(op => {
+                if (state.operator === op && state.waitingForNewInput) {
+                    opButtons[op].classList.add('selected');
+                } else {
+                    opButtons[op].classList.remove('selected');
+                }
+            });
+
+            historyDisplay.textContent = (state.previousMinutes !== null && state.operator)
+                ? `${formatMinutesToTime(state.previousMinutes)} ${state.operator}`
+                : '';
+        }
+
+        function handleDigit(digit) {
+            if (!state.waitingForNewInput && state.rawDigits.length >= 8) return;
+
+            if (state.waitingForNewInput) {
+                state.rawDigits = '';
+                state.isNegative = false;
+                state.waitingForNewInput = false;
+                state.isScalarInput = (state.operator === '×' || state.operator === '÷');
+            }
+
+            if (state.rawDigits === '' && digit === '0') {
+                state.rawDigits = '';
+            } else {
+                state.rawDigits += digit;
+            }
+
+            if (state.isScalarInput) {
+                const val = state.rawDigits ? parseInt(state.rawDigits, 10) : 0;
+                state.currentMinutes = state.isNegative ? -val : val;
+            } else {
+                state.currentMinutes = digitsToMinutes(state.rawDigits, state.isNegative);
+            }
+
+            updateUI();
+        }
+
+        function handleDoubleZero() {
+            handleDigit('0');
+            handleDigit('0');
+        }
+
+        function handleBackspace() {
+            if (state.waitingForNewInput) return;
+            if (state.rawDigits.length > 0) {
+                state.rawDigits = state.rawDigits.slice(0, -1);
+                if (state.rawDigits === '') state.isNegative = false;
+                if (state.isScalarInput) {
+                    const val = state.rawDigits ? parseInt(state.rawDigits, 10) : 0;
+                    state.currentMinutes = state.isNegative ? -val : val;
+                } else {
+                    state.currentMinutes = digitsToMinutes(state.rawDigits, state.isNegative);
+                }
+                updateUI();
+            }
+        }
+
+        function handleClear() {
+            if (btnClear.textContent === 'C' && !state.waitingForNewInput && state.rawDigits !== '') {
+                state.rawDigits = '';
+                state.isNegative = false;
+                state.currentMinutes = 0;
+                btnClear.textContent = 'AC';
+            } else {
+                state.rawDigits = '';
+                state.isNegative = false;
+                state.currentMinutes = 0;
+                state.previousMinutes = null;
+                state.operator = null;
+                state.waitingForNewInput = false;
+                state.isScalarInput = false;
+                state.lastOperator = null;
+                state.lastOperand = null;
+            }
+            updateUI();
+        }
+
+        function handleToggleSign() {
+            if (!state.waitingForNewInput && state.rawDigits !== '') {
+                state.isNegative = !state.isNegative;
+                if (state.isScalarInput) {
+                    const val = parseInt(state.rawDigits, 10);
+                    state.currentMinutes = state.isNegative ? -val : val;
+                } else {
+                    state.currentMinutes = digitsToMinutes(state.rawDigits, state.isNegative);
+                }
+            } else if (state.currentMinutes !== 0) {
+                state.currentMinutes = -state.currentMinutes;
+                state.isNegative = state.currentMinutes < 0;
+            }
+            updateUI();
+        }
+
+        function handlePercent() {
+            if (state.previousMinutes !== null && state.operator && !state.isScalarInput) {
+                const percentVal = (state.previousMinutes * state.currentMinutes) / 100;
+                state.currentMinutes = Math.round(percentVal);
+            } else {
+                state.currentMinutes = Math.round(state.currentMinutes / 100);
+            }
+            state.rawDigits = '';
+            state.waitingForNewInput = true;
+            state.isScalarInput = false;
+            updateUI();
+        }
+
+        function executeCalculation(val1, val2, op) {
+            switch (op) {
+                case '+': return val1 + val2;
+                case '-': return val1 - val2;
+                case '×': return val1 * val2;
+                case '÷': return val2 === 0 ? NaN : val1 / val2;
+                default: return val2;
+            }
+        }
+
+        function handleOperator(nextOperator) {
+            if (state.operator && !state.waitingForNewInput) {
+                const result = executeCalculation(state.previousMinutes, state.currentMinutes, state.operator);
+                state.currentMinutes = isNaN(result) ? 0 : Math.round(result);
+                state.previousMinutes = state.currentMinutes;
+            } else {
+                state.previousMinutes = state.currentMinutes;
+            }
+
+            state.operator = nextOperator;
+            state.waitingForNewInput = true;
+            state.rawDigits = '';
+            state.isScalarInput = false;
+            updateUI();
+        }
+
+        function handleEquals() {
+            if (state.operator && state.previousMinutes !== null) {
+                const operand2 = state.currentMinutes;
+                const result = executeCalculation(state.previousMinutes, operand2, state.operator);
+                state.lastOperator = state.operator;
+                state.lastOperand = operand2;
+
+                if (isNaN(result)) {
+                    mainDisplay.textContent = 'Erro';
+                    subDisplay.textContent = 'Divisão por zero';
+                    state.previousMinutes = null;
+                    state.operator = null;
+                    state.currentMinutes = 0;
+                    state.rawDigits = '';
+                    state.waitingForNewInput = true;
+                    state.isScalarInput = false;
+                    return;
+                }
+
+                state.currentMinutes = Math.round(result);
+                state.previousMinutes = null;
+                state.operator = null;
+                state.rawDigits = '';
+                state.waitingForNewInput = true;
+                state.isScalarInput = false;
+                updateUI();
+            } else if (state.lastOperator && state.lastOperand !== null) {
+                const result = executeCalculation(state.currentMinutes, state.lastOperand, state.lastOperator);
+                state.currentMinutes = Math.round(result);
+                updateUI();
+            }
+        }
+
+        let touchStartX = 0;
+        const displayContainer = document.getElementById('display-container');
+        displayContainer.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+        displayContainer.addEventListener('touchend', (e) => {
+            if (Math.abs(e.changedTouches[0].screenX - touchStartX) > 30) handleBackspace();
+        }, { passive: true });
+        displayContainer.addEventListener('click', () => handleBackspace());
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '0' && e.key <= '9') handleDigit(e.key);
+            else if (e.key === '+') handleOperator('+');
+            else if (e.key === '-') handleOperator('-');
+            else if (e.key === '*' || e.key.toLowerCase() === 'x') handleOperator('×');
+            else if (e.key === '/') { e.preventDefault(); handleOperator('÷'); }
+            else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); handleEquals(); }
+            else if (e.key === 'Backspace') handleBackspace();
+            else if (e.key === 'Escape' || e.key.toLowerCase() === 'c') handleClear();
+            else if (e.key === '%') handlePercent();
+        });
+
+        function updateStatusBarClock() {
+            const clockEl = document.getElementById('clock-status');
+            if (clockEl) {
+                const now = new Date();
+                clockEl.textContent = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+            }
+        }
+        updateStatusBarClock();
+        setInterval(updateStatusBarClock, 30000);
+        updateUI();
+    </script>
+</body>
+</html>
