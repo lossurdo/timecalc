@@ -8,5 +8,6 @@ LICENSE
 wrangler.jsonc
 .wrangler/
 node_modules/
+psd/
 package.json
 package-lock.json

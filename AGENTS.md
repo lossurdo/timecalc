@@ -23,5 +23,4 @@ Acesse em `http://localhost:8000`. Este projeto não usa Wrangler/npx localmente
 - Código e comentários em português do Brasil.
 - Estilos usam classes Tailwind e utilitários customizados no `<style>`; cores via `theme.extend.colors.ios`.
 - Lógica da calculadora em `state` + funções `handle*` no `<script>` final.
-- Comportamento PWA: metatags para iOS/Android; as linhas do ícone da home screen estão comentadas em `index.html` aguardando o arquivo de ícone.
-- Arquivos novos de ícone devem ficar na raiz e ser referenciados descomentando as linhas correspondentes em `index.html`.
+- Comportamento PWA: metatags para iOS/Android; ícones em `icons/` (favicon, apple-touch-icon e manifest) referenciados em `index.html`.
