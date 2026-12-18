@@ -131,7 +131,10 @@
         </div>
 
         <!-- Barra de informações -->
-        <div class="flex justify-end items-center pt-1 mt-[env(safe-area-inset-top)]">
+        <div class="flex justify-end items-center gap-2 pt-1 mt-[env(safe-area-inset-top)]">
+            <button id="btn-seconds" type="button" onclick="handleToggleSeconds()" aria-label="Ativar cálculo de segundos" aria-pressed="false" title="Ativar cálculo de segundos" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 border border-zinc-800/80 bg-zinc-900/60 hover:text-white hover:border-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-orange/70 transition-colors">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path stroke-linecap="round" d="M12 9v4l2.5 1.5M9 2h6m-3 0v3m6.5 1.5 1.5-1.5"/></svg>
+            </button>
             <button id="btn-about" type="button" onclick="handleOpenAbout()" aria-label="Informações do app" aria-haspopup="dialog" title="Informações do app" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 border border-zinc-800/80 bg-zinc-900/60 hover:text-white hover:border-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-orange/70 transition-colors">
                 <span aria-hidden="true" class="text-base leading-none">ⓘ</span>
             </button>
@@ -276,7 +279,8 @@
             waitingForNewInput: false,
             isScalarInput: false,
             lastOperator: null,
-            lastOperand: null
+            lastOperand: null,
+            secondsEnabled: localStorage.getItem('timecalc-seconds-enabled') === 'true'
         };
 
         const mainDisplay = document.getElementById('main-display');
@@ -284,6 +288,7 @@
         const historyDisplay = document.getElementById('history-display');
         const modeBadge = document.getElementById('mode-badge');
         const btnClear = document.getElementById('btn-clear');
+        const btnSeconds = document.getElementById('btn-seconds');
         const opButtons = {
             '+': document.getElementById('op-add'),
             '-': document.getElementById('op-subtract'),
@@ -322,6 +327,14 @@
 
         function digitsToMinutes(digitsStr, negative = false) {
             if (!digitsStr || digitsStr === '0') return 0;
+            if (state.secondsEnabled) {
+                const padded = digitsStr.padStart(5, '0');
+                const seconds = parseInt(padded.slice(-2), 10);
+                const minsPart = parseInt(padded.slice(-4, -2), 10);
+                const hoursPart = parseInt(padded.slice(0, -4), 10);
+                const total = (hoursPart * 3600) + (minsPart * 60) + seconds;
+                return (negative ? -total : total) / 60;
+            }
             const padded = digitsStr.padStart(3, '0');
             const minsPart = parseInt(padded.slice(-2), 10);
             const hoursPart = parseInt(padded.slice(0, -2), 10);
@@ -332,6 +345,13 @@
         function formatRawDigits(digitsStr, negative = false) {
             const sign = negative ? '-' : '';
             if (!digitsStr || digitsStr === '') return `${sign}0:00`;
+            if (state.secondsEnabled) {
+                const padded = digitsStr.padStart(5, '0');
+                const seconds = padded.slice(-2);
+                const mins = padded.slice(-4, -2);
+                const hours = parseInt(padded.slice(0, -4), 10).toString();
+                return `${sign}${hours}:${mins}:${seconds}`;
+            }
             const padded = digitsStr.padStart(3, '0');
             const mins = padded.slice(-2);
             const hours = parseInt(padded.slice(0, -2), 10).toString();
@@ -340,6 +360,15 @@
 
         function formatMinutesToTime(totalMinutes) {
             if (isNaN(totalMinutes) || !isFinite(totalMinutes)) return 'Erro';
+            if (state.secondsEnabled) {
+                const totalSeconds = Math.round(totalMinutes * 60);
+                const sign = totalSeconds < 0 ? '-' : '';
+                const absSeconds = Math.abs(totalSeconds);
+                const hours = Math.floor(absSeconds / 3600);
+                const mins = Math.floor((absSeconds % 3600) / 60);
+                const secs = absSeconds % 60;
+                return `${sign}${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
             const rounded = Math.round(totalMinutes);
             const isNeg = rounded < 0;
             const absMins = Math.abs(rounded);
@@ -353,7 +382,8 @@
         function formatSubDisplay(totalMinutes, isScalar = false) {
             if (isNaN(totalMinutes) || !isFinite(totalMinutes)) return '';
             if (isScalar) return `Fator multiplicador: ${totalMinutes}x`;
-            const rounded = Math.round(totalMinutes);
+            const rounded = state.secondsEnabled ? Math.round(totalMinutes * 60) : Math.round(totalMinutes);
+            if (state.secondsEnabled) return `${rounded} s  •  ${(rounded / 3600).toFixed(2).replace('.', ',')} h`;
             const decimalHours = (rounded / 60).toFixed(2).replace('.', ',');
             return `${rounded} min  •  ${decimalHours} h`;
         }
@@ -369,6 +399,11 @@
 
         function updateUI() {
             let displayText = '';
+            btnSeconds.setAttribute('aria-pressed', String(state.secondsEnabled));
+            btnSeconds.setAttribute('aria-label', `${state.secondsEnabled ? 'Desativar' : 'Ativar'} cálculo de segundos`);
+            btnSeconds.title = `${state.secondsEnabled ? 'Desativar' : 'Ativar'} cálculo de segundos`;
+            btnSeconds.classList.toggle('text-ios-orange', state.secondsEnabled);
+            btnSeconds.classList.toggle('border-ios-orange/50', state.secondsEnabled);
 
             if (state.isScalarInput) {
                 const numVal = state.rawDigits ? parseInt(state.rawDigits, 10) : 0;
@@ -378,7 +413,7 @@
                 modeBadge.textContent = 'Fator Numérico';
                 modeBadge.classList.add('text-ios-orange', 'border-ios-orange/40');
             } else {
-                modeBadge.textContent = 'Tempo (HH:MM)';
+                modeBadge.textContent = state.secondsEnabled ? 'Tempo (HH:MM:SS)' : 'Tempo (HH:MM)';
                 modeBadge.classList.remove('text-ios-orange', 'border-ios-orange/40');
 
                 if (!state.waitingForNewInput && state.rawDigits !== '') {
@@ -407,6 +442,23 @@
             historyDisplay.textContent = (state.previousMinutes !== null && state.operator)
                 ? `${formatMinutesToTime(state.previousMinutes)} ${state.operator}`
                 : '';
+        }
+
+        function handleToggleSeconds() {
+            state.secondsEnabled = !state.secondsEnabled;
+            localStorage.setItem('timecalc-seconds-enabled', String(state.secondsEnabled));
+            if (!state.waitingForNewInput && state.rawDigits !== '' && !state.isScalarInput) {
+                state.currentMinutes = digitsToMinutes(state.rawDigits, state.isNegative);
+            } else if (!state.secondsEnabled) {
+                state.currentMinutes = Math.round(state.currentMinutes);
+                if (state.previousMinutes !== null) state.previousMinutes = Math.round(state.previousMinutes);
+                if (state.lastOperand !== null) state.lastOperand = Math.round(state.lastOperand);
+            }
+            updateUI();
+        }
+
+        function roundTime(value) {
+            return state.secondsEnabled ? Math.round(value * 60) / 60 : Math.round(value);
         }
 
         function handleDigit(digit) {
@@ -494,9 +546,9 @@
         function handlePercent() {
             if (state.previousMinutes !== null && state.operator && !state.isScalarInput) {
                 const percentVal = (state.previousMinutes * state.currentMinutes) / 100;
-                state.currentMinutes = Math.round(percentVal);
+                state.currentMinutes = roundTime(percentVal);
             } else {
-                state.currentMinutes = Math.round(state.currentMinutes / 100);
+                state.currentMinutes = roundTime(state.currentMinutes / 100);
             }
             state.rawDigits = '';
             state.waitingForNewInput = true;
@@ -505,6 +557,11 @@
         }
 
         function executeCalculation(val1, val2, op) {
+            if (state.secondsEnabled && (op === '+' || op === '-')) {
+                const seconds1 = Math.round(val1 * 60);
+                const seconds2 = Math.round(val2 * 60);
+                return (op === '+' ? seconds1 + seconds2 : seconds1 - seconds2) / 60;
+            }
             switch (op) {
                 case '+': return val1 + val2;
                 case '-': return val1 - val2;
@@ -517,7 +574,7 @@
         function handleOperator(nextOperator) {
             if (state.operator && !state.waitingForNewInput) {
                 const result = executeCalculation(state.previousMinutes, state.currentMinutes, state.operator);
-                state.currentMinutes = isNaN(result) ? 0 : Math.round(result);
+                state.currentMinutes = isNaN(result) ? 0 : roundTime(result);
                 state.previousMinutes = state.currentMinutes;
             } else {
                 state.previousMinutes = state.currentMinutes;
@@ -549,7 +606,7 @@
                     return;
                 }
 
-                state.currentMinutes = Math.round(result);
+                state.currentMinutes = roundTime(result);
                 state.previousMinutes = null;
                 state.operator = null;
                 state.rawDigits = '';
@@ -558,7 +615,7 @@
                 updateUI();
             } else if (state.lastOperator && state.lastOperand !== null) {
                 const result = executeCalculation(state.currentMinutes, state.lastOperand, state.lastOperator);
-                state.currentMinutes = Math.round(result);
+                state.currentMinutes = roundTime(result);
                 updateUI();
             }
         }
